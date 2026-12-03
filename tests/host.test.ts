@@ -96,14 +96,18 @@ function createHost(config: ResolvedConfig) {
 					},
 				},
 				effect: (register, label) => {
-					if (label !== undefined) effects.push(label);
+					if (label !== undefined) {
+						effects.push(label);
+					}
 					register();
 				},
 			});
 		},
 		emit() {
 			const table: StyleRow[] = [];
-			for (const listener of listeners) listener(table);
+			for (const listener of listeners) {
+				listener(table);
+			}
 			return table;
 		},
 	};

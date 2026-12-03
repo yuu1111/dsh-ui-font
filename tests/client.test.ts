@@ -104,7 +104,9 @@ function createTag(): FakeTag {
  */
 function matches(tag: FakeTag, selector: string): boolean {
 	const match = /^style\[data-plugin(?:-css)?="(.+)"\]$/.exec(selector);
-	if (match === null) return false;
+	if (match === null) {
+		return false;
+	}
 	const [, value] = match;
 	return tag.dataset.plugin === value || tag.dataset.pluginCss === value;
 }
@@ -189,7 +191,9 @@ function createHooks() {
 		useRef<T>(initial: T): { current: T } {
 			const slot = index;
 			index += 1;
-			if (cells.length <= slot) cells[slot] = { current: initial };
+			if (cells.length <= slot) {
+				cells[slot] = { current: initial };
+			}
 			return cells[slot] as { current: T };
 		},
 	};
@@ -349,7 +353,9 @@ function createClient(value: unknown) {
 		effect(callback: () => (() => void) | undefined, label: string) {
 			effects.push(label);
 			const disposer = callback();
-			if (disposer !== undefined) disposers.push(disposer);
+			if (disposer !== undefined) {
+				disposers.push(disposer);
+			}
 		},
 		logger: {
 			warn: () => {
@@ -376,12 +382,22 @@ function createClient(value: unknown) {
  * 木から文字列を集める
  */
 function collectText(node: unknown): string {
-	if (typeof node === "string") return node;
-	if (typeof node === "number") return String(node);
-	if (Array.isArray(node)) return node.map(collectText).join("");
-	if (typeof node !== "object" || node === null) return "";
+	if (typeof node === "string") {
+		return node;
+	}
+	if (typeof node === "number") {
+		return String(node);
+	}
+	if (Array.isArray(node)) {
+		return node.map(collectText).join("");
+	}
+	if (typeof node !== "object" || node === null) {
+		return "";
+	}
 	const props = (node as Node).props;
-	if (props === undefined) return "";
+	if (props === undefined) {
+		return "";
+	}
 	return collectText(props.children);
 }
 
@@ -389,17 +405,23 @@ function collectText(node: unknown): string {
  * 木から指定した名前の要素を探す
  */
 function findNode(node: unknown, name: string): Node | undefined {
-	if (typeof node !== "object" || node === null) return undefined;
+	if (typeof node !== "object" || node === null) {
+		return undefined;
+	}
 	if (Array.isArray(node)) {
 		for (const child of node) {
 			const found = findNode(child, name);
-			if (found !== undefined) return found;
+			if (found !== undefined) {
+				return found;
+			}
 		}
 		return undefined;
 	}
 	const element = node as Node;
 	const type = element.type as { name?: string } | undefined;
-	if (type?.name === name) return element;
+	if (type?.name === name) {
+		return element;
+	}
 	return findNode(element.props?.children, name);
 }
 
@@ -551,7 +573,9 @@ describe("apply", () => {
 		const css = tag?.textContent ?? "";
 		const declarations = (name: string) => {
 			const found = new RegExp(`\\.${name}\\{([^}]*)\\}`).exec(css);
-			if (found === null) throw new Error(`規則が見つからない: ${name}`);
+			if (found === null) {
+				throw new Error(`規則が見つからない: ${name}`);
+			}
 			return found[1] ?? "";
 		};
 
@@ -592,7 +616,9 @@ describe("apply", () => {
  */
 function requireNode(node: unknown, name: string): Node {
 	const found = findNode(node, name);
-	if (found === undefined) throw new Error(`要素が見つからない: ${name}`);
+	if (found === undefined) {
+		throw new Error(`要素が見つからない: ${name}`);
+	}
 	return found;
 }
 
@@ -615,9 +641,13 @@ function findAllByClass(
 	className: string,
 	found: Node[] = [],
 ): Node[] {
-	if (typeof node !== "object" || node === null) return found;
+	if (typeof node !== "object" || node === null) {
+		return found;
+	}
 	if (Array.isArray(node)) {
-		for (const child of node) findAllByClass(child, className, found);
+		for (const child of node) {
+			findAllByClass(child, className, found);
+		}
 		return found;
 	}
 	const element = node as Node;
@@ -633,16 +663,22 @@ function findAllByClass(
  * 木から aria-label が一致する要素を探す
  */
 function findByLabel(node: unknown, label: string): Node | undefined {
-	if (typeof node !== "object" || node === null) return undefined;
+	if (typeof node !== "object" || node === null) {
+		return undefined;
+	}
 	if (Array.isArray(node)) {
 		for (const child of node) {
 			const found = findByLabel(child, label);
-			if (found !== undefined) return found;
+			if (found !== undefined) {
+				return found;
+			}
 		}
 		return undefined;
 	}
 	const element = node as Node;
-	if (element.props?.["aria-label"] === label) return element;
+	if (element.props?.["aria-label"] === label) {
+		return element;
+	}
 	return findByLabel(element.props?.children, label);
 }
 
@@ -652,7 +688,9 @@ function findByLabel(node: unknown, label: string): Node | undefined {
 function createRowHarness(value: string) {
 	const { hooks, rows } = createClient({ mono: "B", sans: "A" });
 	const component = rows[0]?.component;
-	if (component === undefined) throw new Error("行が登録されていない");
+	if (component === undefined) {
+		throw new Error("行が登録されていない");
+	}
 	const saved: string[] = [];
 	const state = { revision: 1, value };
 	const props = {

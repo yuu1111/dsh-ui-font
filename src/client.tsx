@@ -363,7 +363,9 @@ async function loadCatalog(): Promise<CatalogState> {
 		const families = new Set<string>();
 		for (const font of fonts) {
 			const name = font.family.trim();
-			if (name !== "") families.add(name);
+			if (name !== "") {
+				families.add(name);
+			}
 		}
 		return families.size === 0
 			? { families: FALLBACK_FAMILIES, status: "unsupported" }
@@ -400,9 +402,13 @@ function buildOptions(
 	const known = new Set(catalog.families.map((name) => name.toLowerCase()));
 	const options: FontOption[] = [];
 	for (const family of selected) {
-		if (known.has(family.toLowerCase())) continue;
+		if (known.has(family.toLowerCase())) {
+			continue;
+		}
 		// 検索中は一覧に無い書体も絞り込む 無関係な行が先頭へ残ると選び間違える
-		if (needle !== "" && !family.toLowerCase().includes(needle)) continue;
+		if (needle !== "" && !family.toLowerCase().includes(needle)) {
+			continue;
+		}
 		options.push({
 			custom: false,
 			key: `selected:${family}`,
@@ -412,9 +418,13 @@ function buildOptions(
 	}
 	let matched = 0;
 	for (const family of catalog.families) {
-		if (needle !== "" && !family.toLowerCase().includes(needle)) continue;
+		if (needle !== "" && !family.toLowerCase().includes(needle)) {
+			continue;
+		}
 		matched += 1;
-		if (matched > MAX_VISIBLE_FONTS) break;
+		if (matched > MAX_VISIBLE_FONTS) {
+			break;
+		}
 		options.push({
 			custom: false,
 			key: family,
@@ -448,7 +458,9 @@ function buildOptions(
  */
 function installRowStyles(ctx: ClientContext): void {
 	ctx.effect(() => {
-		if (typeof document === "undefined") return;
+		if (typeof document === "undefined") {
+			return;
+		}
 		const tagId = ROW_STYLE_TAG_ID;
 		if (document.querySelector(`style[data-plugin-css="${tagId}"]`) !== null) {
 			return;
@@ -477,9 +489,13 @@ function createStylesheet(): (settings: FontSettings) => void {
 	let tag: HTMLStyleElement | null = null;
 	let lastCss = "";
 	return (settings) => {
-		if (typeof document === "undefined") return;
+		if (typeof document === "undefined") {
+			return;
+		}
 		const css = buildFontCss(settings);
-		if (css === lastCss) return;
+		if (css === lastCss) {
+			return;
+		}
 		lastCss = css;
 		if (tag === null) {
 			tag = document.createElement("style");
@@ -505,11 +521,17 @@ function moveFamily(
 	offset: number,
 ): string[] {
 	const target = index + offset;
-	if (index < 0 || index >= families.length) return [...families];
-	if (target < 0 || target >= families.length) return [...families];
+	if (index < 0 || index >= families.length) {
+		return [...families];
+	}
+	if (target < 0 || target >= families.length) {
+		return [...families];
+	}
 	const next = [...families];
 	const [moved] = next.splice(index, 1);
-	if (moved === undefined) return [...families];
+	if (moved === undefined) {
+		return [...families];
+	}
 	next.splice(target, 0, moved);
 	return next;
 }
@@ -543,7 +565,9 @@ function toggleFamily(
  * @returns 案内の要素 取得済みなら何も表示しない
  */
 function renderCatalogNote(status: CatalogState["status"], t: RowProps["t"]) {
-	if (status === "ready") return null;
+	if (status === "ready") {
+		return null;
+	}
 	return (
 		<div className={`${STYLE_TAG_MARKER}-note`}>{t(`stack.${status}`)}</div>
 	);
@@ -566,13 +590,16 @@ function createFontRow(
 		init: (): RowState => ({ value: "", revision: -1 }),
 		actions: {
 			sync: (draft, value: string, revision: number) => {
-				if (revision <= draft.revision) return;
+				if (revision <= draft.revision) {
+					return;
+				}
 				draft.value = value;
 				draft.revision = revision;
 			},
 		},
 	});
 
+	// biome-ignore lint/correctness/noComponentHookFactories: apply で行ごとに1回だけ作り描画のたびには作り直さないため モジュール直下へ出すと見出しの辞書キーを props で配り直すことになる
 	function FontRow(props: RowProps) {
 		const persisted = props.useStore((state) => state.value);
 		const [families, setFamilies] = useState<string[]>(() =>
@@ -600,7 +627,9 @@ function createFontRow(
 			setFamilies(parseFontStack(persisted));
 		}, [persisted]);
 		useEffect(() => {
-			if (!open) return;
+			if (!open) {
+				return;
+			}
 			const cached = catalogRef.current;
 			if (cached !== null) {
 				setCatalog(cached);
@@ -608,7 +637,9 @@ function createFontRow(
 			}
 			let cancelled = false;
 			void loadCatalog().then((next) => {
-				if (cancelled) return;
+				if (cancelled) {
+					return;
+				}
 				catalogRef.current = next;
 				setCatalog(next);
 			});
@@ -618,18 +649,24 @@ function createFontRow(
 		}, [open]);
 		useEffect(() => {
 			// 枠組みの Input は ref を取れないため 開いた後に中から探して合わせる
-			if (!open) return;
+			if (!open) {
+				return;
+			}
 			panelRef.current?.querySelector("input")?.focus();
 		}, [open]);
 
 		const commit = (next: readonly string[]) => {
 			setFamilies([...next]);
 			const value = formatFontStack(next);
-			if (value !== persisted) props.save(value);
+			if (value !== persisted) {
+				props.save(value);
+			}
 		};
 		const toggle = (option: FontOption) => {
 			commit(toggleFamily(families, option));
-			if (option.custom) setQuery("");
+			if (option.custom) {
+				setQuery("");
+			}
 		};
 		const options = buildOptions(catalog, families, query, props.t);
 		const preview = formatFontStack(families);
@@ -817,7 +854,9 @@ export function apply(ctx: ClientContext): void {
 	const sync = () => {
 		const snapshot = form.getSnapshot();
 		// 最初の値が届くまではホスト側が差し込んだ宣言をそのまま使う
-		if (snapshot.value === undefined) return;
+		if (snapshot.value === undefined) {
+			return;
+		}
 		const settings = readFontSettings(snapshot.value);
 		stylesheet(settings);
 		for (const row of rows) {
@@ -837,7 +876,9 @@ export function apply(ctx: ClientContext): void {
 			ctx.locale.register(LOCALE_NAMESPACE, "ja", JAPANESE),
 		];
 		return () => {
-			for (const dispose of disposers) dispose();
+			for (const dispose of disposers) {
+				dispose();
+			}
 		};
 	}, "dsh-ui-font: settings row dictionaries");
 	for (const [index, row] of rows.entries()) {

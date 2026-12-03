@@ -78,7 +78,9 @@ export interface FontSettings {
  * @returns 安全なフォントスタック 空になった場合は既定値
  */
 export function sanitizeFontStack(value: unknown): string {
-	if (typeof value !== "string") return "";
+	if (typeof value !== "string") {
+		return "";
+	}
 	const cleaned = value
 		// スタイルシートを壊す文字と制御文字を落とす
 		.replace(/[{};<>]/g, " ")
@@ -98,9 +100,13 @@ export function sanitizeFontStack(value: unknown): string {
  * @returns 入っていればその値 無ければ undefined
  */
 function readField(section: unknown, field: string): unknown {
-	if (typeof section !== "object" || section === null) return undefined;
+	if (typeof section !== "object" || section === null) {
+		return undefined;
+	}
 	for (const [key, value] of Object.entries(section)) {
-		if (key === field) return value;
+		if (key === field) {
+			return value;
+		}
 	}
 	return undefined;
 }
@@ -169,12 +175,16 @@ export const GENERIC_FAMILIES: readonly string[] = [
  */
 export function quoteFamily(name: unknown): string {
 	const cleaned = sanitizeFontStack(name).replace(/^["']|["']$/g, "");
-	if (cleaned === "") return "";
+	if (cleaned === "") {
+		return "";
+	}
 	if (GENERIC_FAMILIES.includes(cleaned.toLowerCase())) {
 		return cleaned.toLowerCase();
 	}
 	// 識別子として書ける名前は引用符を省き 既定値と同じ見た目にそろえる
-	if (/^[A-Za-z][A-Za-z0-9-]*$/.test(cleaned)) return cleaned;
+	if (/^[A-Za-z][A-Za-z0-9-]*$/.test(cleaned)) {
+		return cleaned;
+	}
 	return `"${cleaned.replace(/"/g, "")}"`;
 }
 
@@ -187,11 +197,15 @@ export function quoteFamily(name: unknown): string {
  * @returns 書体名の並び
  */
 export function parseFontStack(value: unknown): string[] {
-	if (typeof value !== "string") return [];
+	if (typeof value !== "string") {
+		return [];
+	}
 	const families: string[] = [];
 	for (const part of value.split(",")) {
 		const cleaned = sanitizeFontStack(part).replace(/^["']|["']$/g, "");
-		if (cleaned === "" || families.includes(cleaned)) continue;
+		if (cleaned === "" || families.includes(cleaned)) {
+			continue;
+		}
 		families.push(cleaned);
 	}
 	return families;
@@ -209,7 +223,9 @@ export function formatFontStack(families: readonly string[]): string {
 	const parts: string[] = [];
 	for (const family of families) {
 		const quoted = quoteFamily(family);
-		if (quoted !== "") parts.push(quoted);
+		if (quoted !== "") {
+			parts.push(quoted);
+		}
 	}
 	return parts.join(", ");
 }

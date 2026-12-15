@@ -18,9 +18,15 @@ import {
 	IconPlusOutlineRegular,
 	IconSearchOutlineRegular,
 	Input,
-	useAnchoredPosition,
 	useDismissOnOutsidePointer,
 } from "@deepseek-ai/dsh-client-ui-primitives";
+import {
+	autoUpdate,
+	computePosition,
+	flip,
+	offset,
+	shift,
+} from "@floating-ui/dom";
 import { useEffect, useRef, useState } from "react";
 import {
 	buildFontCss,
@@ -614,14 +620,28 @@ function createFontRow(
 		const anchorRef = useRef<HTMLDivElement | null>(null);
 		const panelRef = useRef<HTMLDivElement | null>(null);
 		const catalogRef = useRef<CatalogState | null>(null);
-		const position = useAnchoredPosition({
-			anchorRef,
-			gap: 6,
-			margin: 12,
-			open,
-			panelRef,
-			side: "bottom",
-		});
+		useEffect(() => {
+			const anchor = anchorRef.current;
+			const panel = panelRef.current;
+			if (!open || !anchor || !panel) {
+				return;
+			}
+			return autoUpdate(anchor, panel, () => {
+				void computePosition(anchor, panel, {
+					strategy: "fixed",
+					placement: "bottom-start",
+					middleware: [
+						offset(6),
+						flip({ padding: 12 }),
+						shift({ padding: 12 }),
+					],
+				}).then(({ x, y }) => {
+					panel.style.left = `${x}px`;
+					panel.style.top = `${y}px`;
+					panel.style.visibility = "visible";
+				});
+			});
+		}, [open]);
 		useDismissOnOutsidePointer(anchorRef, open, setOpen, panelRef);
 		useEffect(() => {
 			setFamilies(parseFontStack(persisted));
@@ -756,11 +776,7 @@ function createFontRow(
 						role="listbox"
 						aria-multiselectable="true"
 						aria-label={props.t(titleKey)}
-						style={
-							position === null
-								? undefined
-								: { left: position.left, top: position.top }
-						}
+						style={{ visibility: "hidden" }}
 					>
 						<Input
 							aria-label={props.t("stack.search")}

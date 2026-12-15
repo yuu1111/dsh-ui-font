@@ -255,7 +255,6 @@ function createRequire(hooks: ReturnType<typeof createHooks>) {
 					Input(props: Record<string, unknown>) {
 						return { props, type: "Input" };
 					},
-					useAnchoredPosition: () => ({ left: 0, top: 0 }),
 					useDismissOnOutsidePointer: () => {
 						return undefined;
 					},

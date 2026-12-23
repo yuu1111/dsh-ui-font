@@ -17,7 +17,7 @@ import {
 	offset,
 	shift,
 } from "@floating-ui/dom";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
 	formatFontStack,
 	parseFontStack,
@@ -89,6 +89,11 @@ export function FontRow(props: FontRowProps) {
 	const [families, setFamilies] = useState<string[]>(() =>
 		parseFontStack(persisted),
 	);
+	const [syncedPersisted, setSyncedPersisted] = useState(persisted);
+	if (persisted !== syncedPersisted) {
+		setSyncedPersisted(persisted);
+		setFamilies(parseFontStack(persisted));
+	}
 	const [open, setOpen] = useState(false);
 	const [query, setQuery] = useState("");
 	const [catalog, setCatalog] = useState<CatalogState>({
@@ -98,13 +103,17 @@ export function FontRow(props: FontRowProps) {
 	const anchorRef = useRef<HTMLDivElement | null>(null);
 	const panelRef = useRef<HTMLDivElement | null>(null);
 	const catalogRef = useRef<CatalogState | null>(null);
-	useEffect(() => {
+	const stopPositioningRef = useRef<(() => void) | null>(null);
+	const setPanel = useRef((panel: HTMLDivElement | null) => {
+		stopPositioningRef.current?.();
+		stopPositioningRef.current = null;
+		panelRef.current = panel;
 		const anchor = anchorRef.current;
-		const panel = panelRef.current;
-		if (!open || !anchor || !panel) {
+		if (panel === null || anchor === null) {
 			return;
 		}
-		return autoUpdate(anchor, panel, () => {
+		panel.querySelector("input")?.focus();
+		stopPositioningRef.current = autoUpdate(anchor, panel, () => {
 			void computePosition(anchor, panel, {
 				strategy: "fixed",
 				placement: "bottom-start",
@@ -115,38 +124,19 @@ export function FontRow(props: FontRowProps) {
 				panel.style.visibility = "visible";
 			});
 		});
-	}, [open]);
+	}).current;
 	useDismissOnOutsidePointer(anchorRef, open, setOpen, panelRef);
-	useEffect(() => {
-		setFamilies(parseFontStack(persisted));
-	}, [persisted]);
-	useEffect(() => {
-		if (!open) {
-			return;
-		}
+	const requestCatalog = () => {
 		const cached = catalogRef.current;
 		if (cached !== null) {
 			setCatalog(cached);
 			return;
 		}
-		let cancelled = false;
 		void loadCatalog().then((next) => {
-			if (cancelled) {
-				return;
-			}
 			catalogRef.current = next;
 			setCatalog(next);
 		});
-		return () => {
-			cancelled = true;
-		};
-	}, [open]);
-	useEffect(() => {
-		if (!open) {
-			return;
-		}
-		panelRef.current?.querySelector("input")?.focus();
-	}, [open]);
+	};
 
 	const commit = (next: readonly string[]) => {
 		setFamilies([...next]);
@@ -238,6 +228,9 @@ export function FontRow(props: FontRowProps) {
 					aria-haspopup="listbox"
 					onClick={() => {
 						setQuery("");
+						if (!open) {
+							requestCatalog();
+						}
 						setOpen(!open);
 					}}
 				>
@@ -247,7 +240,7 @@ export function FontRow(props: FontRowProps) {
 			{open ? (
 				<div
 					className={`${STYLE_TAG_MARKER}-panel`}
-					ref={panelRef}
+					ref={setPanel}
 					role="listbox"
 					aria-multiselectable="true"
 					aria-label={props.t(props.titleKey)}

@@ -183,9 +183,6 @@ function createHooks() {
 				},
 			];
 		},
-		useEffect(effect: () => void) {
-			effect();
-		},
 		useRef<T>(initial: T): { current: T } {
 			const slot = index;
 			index += 1;
@@ -227,7 +224,6 @@ function createRequire(hooks: ReturnType<typeof createHooks>) {
 		switch (specifier) {
 			case "react":
 				return {
-					useEffect: hooks.useEffect,
 					useRef: hooks.useRef,
 					useState: hooks.useState,
 				};

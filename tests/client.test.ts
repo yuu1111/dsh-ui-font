@@ -680,6 +680,8 @@ function createRowHarness(value: string) {
 	const saved: string[] = [];
 	const state = { revision: 1, value };
 	const props = {
+		titleKey: "sans.title",
+		descriptionKey: "sans.description",
 		save: (next: string) => {
 			saved.push(next);
 		},

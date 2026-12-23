@@ -103,6 +103,8 @@ interface RowActions {
  * 行のコンポーネントへ渡す注入面
  */
 interface RowInjected {
+	readonly titleKey: string;
+	readonly descriptionKey: string;
 	save(value: string): void;
 }
 
@@ -120,7 +122,7 @@ interface SlotsService {
 			locale: string;
 			inject: (actions: RowActions) => RowInjected;
 		},
-		component: (props: RowProps) => unknown,
+		component: (props: RowProps & RowInjected) => unknown,
 	): () => void;
 }
 
@@ -533,19 +535,12 @@ function renderCatalogNote(status: CatalogState["status"], t: RowProps["t"]) {
 }
 
 /**
- * 1つのフォントを選ぶ行を作る
+ * 行の状態を持つストアを作る
  *
- * @param field - 書き換える設定フィールド
- * @param titleKey - 見出しの辞書キー
- * @param descriptionKey - 説明の辞書キー
- * @returns 行のコンポーネントと状態
+ * @returns 行の状態を保持するストア
  */
-function createFontRow(
-	field: string,
-	titleKey: string,
-	descriptionKey: string,
-) {
-	const store = defineStore({
+function createRowStore() {
+	return defineStore({
 		init: (): RowState => ({ value: "", revision: -1 }),
 		actions: {
 			sync: (draft, value: string, revision: number) => {
@@ -557,239 +552,248 @@ function createFontRow(
 			},
 		},
 	});
+}
 
-	// biome-ignore lint/correctness/noComponentHookFactories: apply で行ごとに1回だけ作り描画のたびには作り直さないため モジュール直下へ出すと見出しの辞書キーを props で配り直すことになる
-	function FontRow(props: RowProps) {
-		const persisted = props.useStore((state) => state.value);
-		const [families, setFamilies] = useState<string[]>(() =>
-			parseFontStack(persisted),
-		);
-		const [open, setOpen] = useState(false);
-		const [query, setQuery] = useState("");
-		const [catalog, setCatalog] = useState<CatalogState>({
-			families: [],
-			status: "loading",
+/**
+ * フォントを選ぶ行へ渡る値
+ */
+interface FontRowProps extends RowProps {
+	readonly titleKey: string;
+	readonly descriptionKey: string;
+}
+
+/**
+ * フォントを選ぶ行の本体
+ *
+ * @param props - 行へ渡る値と見出しの辞書キー
+ * @returns 行の要素
+ */
+function FontRow(props: FontRowProps) {
+	const persisted = props.useStore((state) => state.value);
+	const [families, setFamilies] = useState<string[]>(() =>
+		parseFontStack(persisted),
+	);
+	const [open, setOpen] = useState(false);
+	const [query, setQuery] = useState("");
+	const [catalog, setCatalog] = useState<CatalogState>({
+		families: [],
+		status: "loading",
+	});
+	const anchorRef = useRef<HTMLDivElement | null>(null);
+	const panelRef = useRef<HTMLDivElement | null>(null);
+	const catalogRef = useRef<CatalogState | null>(null);
+	useEffect(() => {
+		const anchor = anchorRef.current;
+		const panel = panelRef.current;
+		if (!open || !anchor || !panel) {
+			return;
+		}
+		return autoUpdate(anchor, panel, () => {
+			void computePosition(anchor, panel, {
+				strategy: "fixed",
+				placement: "bottom-start",
+				middleware: [offset(6), flip({ padding: 12 }), shift({ padding: 12 })],
+			}).then(({ x, y }) => {
+				panel.style.left = `${x}px`;
+				panel.style.top = `${y}px`;
+				panel.style.visibility = "visible";
+			});
 		});
-		const anchorRef = useRef<HTMLDivElement | null>(null);
-		const panelRef = useRef<HTMLDivElement | null>(null);
-		const catalogRef = useRef<CatalogState | null>(null);
-		useEffect(() => {
-			const anchor = anchorRef.current;
-			const panel = panelRef.current;
-			if (!open || !anchor || !panel) {
+	}, [open]);
+	useDismissOnOutsidePointer(anchorRef, open, setOpen, panelRef);
+	useEffect(() => {
+		setFamilies(parseFontStack(persisted));
+	}, [persisted]);
+	useEffect(() => {
+		if (!open) {
+			return;
+		}
+		const cached = catalogRef.current;
+		if (cached !== null) {
+			setCatalog(cached);
+			return;
+		}
+		let cancelled = false;
+		void loadCatalog().then((next) => {
+			if (cancelled) {
 				return;
 			}
-			return autoUpdate(anchor, panel, () => {
-				void computePosition(anchor, panel, {
-					strategy: "fixed",
-					placement: "bottom-start",
-					middleware: [
-						offset(6),
-						flip({ padding: 12 }),
-						shift({ padding: 12 }),
-					],
-				}).then(({ x, y }) => {
-					panel.style.left = `${x}px`;
-					panel.style.top = `${y}px`;
-					panel.style.visibility = "visible";
-				});
-			});
-		}, [open]);
-		useDismissOnOutsidePointer(anchorRef, open, setOpen, panelRef);
-		useEffect(() => {
-			setFamilies(parseFontStack(persisted));
-		}, [persisted]);
-		useEffect(() => {
-			if (!open) {
-				return;
-			}
-			const cached = catalogRef.current;
-			if (cached !== null) {
-				setCatalog(cached);
-				return;
-			}
-			let cancelled = false;
-			void loadCatalog().then((next) => {
-				if (cancelled) {
-					return;
-				}
-				catalogRef.current = next;
-				setCatalog(next);
-			});
-			return () => {
-				cancelled = true;
-			};
-		}, [open]);
-		useEffect(() => {
-			if (!open) {
-				return;
-			}
-			panelRef.current?.querySelector("input")?.focus();
-		}, [open]);
+			catalogRef.current = next;
+			setCatalog(next);
+		});
+		return () => {
+			cancelled = true;
+		};
+	}, [open]);
+	useEffect(() => {
+		if (!open) {
+			return;
+		}
+		panelRef.current?.querySelector("input")?.focus();
+	}, [open]);
 
-		const commit = (next: readonly string[]) => {
-			setFamilies([...next]);
-			const value = formatFontStack(next);
-			if (value !== persisted) {
-				props.save(value);
-			}
-		};
-		const toggle = (option: FontOption) => {
-			commit(toggleFamily(families, option));
-			if (option.custom) {
-				setQuery("");
-			}
-		};
-		const options = buildOptions(catalog, families, query, props.t);
-		const preview = formatFontStack(families);
-		return (
-			<div className={`${STYLE_TAG_MARKER}-row`}>
-				<div className={`${STYLE_TAG_MARKER}-rowText`}>
-					<div className={`${STYLE_TAG_MARKER}-title`}>{props.t(titleKey)}</div>
-					<div className={`${STYLE_TAG_MARKER}-desc`}>
-						{props.t(descriptionKey)}
-					</div>
-					<div className={`${STYLE_TAG_MARKER}-chips`}>
-						{families.length === 0 ? (
-							<span className={`${STYLE_TAG_MARKER}-empty`}>
-								{props.t("stack.empty")}
-							</span>
-						) : null}
-						{families.map((family, index) => (
-							<span className={`${STYLE_TAG_MARKER}-chip`} key={family}>
-								<span
-									className={`${STYLE_TAG_MARKER}-chipLabel`}
-									style={{ fontFamily: quoteFamily(family) }}
-								>
-									{family}
-								</span>
-								<button
-									type="button"
-									className={`${STYLE_TAG_MARKER}-chipButton`}
-									aria-label={props.t("stack.earlier", { name: family })}
-									disabled={index === 0}
-									onClick={() => {
-										commit(moveFamily(families, index, -1));
-									}}
-								>
-									<IconChevronLeftOutlineRegular />
-								</button>
-								<button
-									type="button"
-									className={`${STYLE_TAG_MARKER}-chipButton`}
-									aria-label={props.t("stack.later", { name: family })}
-									disabled={index === families.length - 1}
-									onClick={() => {
-										commit(moveFamily(families, index, 1));
-									}}
-								>
-									<IconChevronRightOutlineRegular />
-								</button>
-								<button
-									type="button"
-									className={`${STYLE_TAG_MARKER}-chipButton`}
-									aria-label={props.t("stack.remove", { name: family })}
-									onClick={() => {
-										commit(families.filter((current) => current !== family));
-									}}
-								>
-									<IconCloseFillRegular />
-								</button>
-							</span>
-						))}
-					</div>
-					<div
-						className={`${STYLE_TAG_MARKER}-preview`}
-						style={preview === "" ? undefined : { fontFamily: preview }}
-					>
-						{props.t("stack.preview")}
-					</div>
+	const commit = (next: readonly string[]) => {
+		setFamilies([...next]);
+		const value = formatFontStack(next);
+		if (value !== persisted) {
+			props.save(value);
+		}
+	};
+	const toggle = (option: FontOption) => {
+		commit(toggleFamily(families, option));
+		if (option.custom) {
+			setQuery("");
+		}
+	};
+	const options = buildOptions(catalog, families, query, props.t);
+	const preview = formatFontStack(families);
+	return (
+		<div className={`${STYLE_TAG_MARKER}-row`}>
+			<div className={`${STYLE_TAG_MARKER}-rowText`}>
+				<div className={`${STYLE_TAG_MARKER}-title`}>
+					{props.t(props.titleKey)}
 				</div>
-				<div className={`${STYLE_TAG_MARKER}-control`} ref={anchorRef}>
-					<Button
-						className={`${STYLE_TAG_MARKER}-add`}
-						icon={<IconPlusOutlineRegular />}
-						size="sm"
-						variant="ghost"
-						aria-expanded={open}
-						aria-haspopup="listbox"
-						onClick={() => {
-							setQuery("");
-							setOpen(!open);
-						}}
-					>
-						{props.t("stack.add")}
-					</Button>
+				<div className={`${STYLE_TAG_MARKER}-desc`}>
+					{props.t(props.descriptionKey)}
 				</div>
-				{open ? (
-					<div
-						className={`${STYLE_TAG_MARKER}-panel`}
-						ref={panelRef}
-						role="listbox"
-						aria-multiselectable="true"
-						aria-label={props.t(titleKey)}
-						style={{ visibility: "hidden" }}
-					>
-						<Input
-							aria-label={props.t("stack.search")}
-							className={`${STYLE_TAG_MARKER}-search`}
-							icon={<IconSearchOutlineRegular />}
-							placeholder={props.t("stack.search")}
-							spellCheck={false}
-							value={query}
-							onChange={(event) => {
-								setQuery(event.target.value);
-							}}
-						/>
-						{renderCatalogNote(catalog.status, props.t)}
-						<div className={`${STYLE_TAG_MARKER}-list`}>
-							{options.map((option) => (
-								<button
-									type="button"
-									key={option.key}
-									role="option"
-									aria-selected={option.selected}
-									className={`${STYLE_TAG_MARKER}-option`}
-									onClick={() => {
-										toggle(option);
-									}}
-								>
-									<span
-										className={`${STYLE_TAG_MARKER}-optionLabel`}
-										style={
-											option.custom
-												? undefined
-												: { fontFamily: quoteFamily(option.label) }
-										}
-									>
-										{option.label}
-									</span>
-									{option.selected ? (
-										<span className={`${STYLE_TAG_MARKER}-optionCheck`}>
-											<IconCheckOutlineRegular />
-										</span>
-									) : null}
-								</button>
-							))}
-						</div>
-						<div className={`${STYLE_TAG_MARKER}-footer`}>
-							<Button
-								size="sm"
-								variant="outline"
+				<div className={`${STYLE_TAG_MARKER}-chips`}>
+					{families.length === 0 ? (
+						<span className={`${STYLE_TAG_MARKER}-empty`}>
+							{props.t("stack.empty")}
+						</span>
+					) : null}
+					{families.map((family, index) => (
+						<span className={`${STYLE_TAG_MARKER}-chip`} key={family}>
+							<span
+								className={`${STYLE_TAG_MARKER}-chipLabel`}
+								style={{ fontFamily: quoteFamily(family) }}
+							>
+								{family}
+							</span>
+							<button
+								type="button"
+								className={`${STYLE_TAG_MARKER}-chipButton`}
+								aria-label={props.t("stack.earlier", { name: family })}
+								disabled={index === 0}
 								onClick={() => {
-									setOpen(false);
+									commit(moveFamily(families, index, -1));
 								}}
 							>
-								{props.t("stack.done")}
-							</Button>
-						</div>
-					</div>
-				) : null}
+								<IconChevronLeftOutlineRegular />
+							</button>
+							<button
+								type="button"
+								className={`${STYLE_TAG_MARKER}-chipButton`}
+								aria-label={props.t("stack.later", { name: family })}
+								disabled={index === families.length - 1}
+								onClick={() => {
+									commit(moveFamily(families, index, 1));
+								}}
+							>
+								<IconChevronRightOutlineRegular />
+							</button>
+							<button
+								type="button"
+								className={`${STYLE_TAG_MARKER}-chipButton`}
+								aria-label={props.t("stack.remove", { name: family })}
+								onClick={() => {
+									commit(families.filter((current) => current !== family));
+								}}
+							>
+								<IconCloseFillRegular />
+							</button>
+						</span>
+					))}
+				</div>
+				<div
+					className={`${STYLE_TAG_MARKER}-preview`}
+					style={preview === "" ? undefined : { fontFamily: preview }}
+				>
+					{props.t("stack.preview")}
+				</div>
 			</div>
-		);
-	}
-
-	return { field, store, FontRow };
+			<div className={`${STYLE_TAG_MARKER}-control`} ref={anchorRef}>
+				<Button
+					className={`${STYLE_TAG_MARKER}-add`}
+					icon={<IconPlusOutlineRegular />}
+					size="sm"
+					variant="ghost"
+					aria-expanded={open}
+					aria-haspopup="listbox"
+					onClick={() => {
+						setQuery("");
+						setOpen(!open);
+					}}
+				>
+					{props.t("stack.add")}
+				</Button>
+			</div>
+			{open ? (
+				<div
+					className={`${STYLE_TAG_MARKER}-panel`}
+					ref={panelRef}
+					role="listbox"
+					aria-multiselectable="true"
+					aria-label={props.t(props.titleKey)}
+					style={{ visibility: "hidden" }}
+				>
+					<Input
+						aria-label={props.t("stack.search")}
+						className={`${STYLE_TAG_MARKER}-search`}
+						icon={<IconSearchOutlineRegular />}
+						placeholder={props.t("stack.search")}
+						spellCheck={false}
+						value={query}
+						onChange={(event) => {
+							setQuery(event.target.value);
+						}}
+					/>
+					{renderCatalogNote(catalog.status, props.t)}
+					<div className={`${STYLE_TAG_MARKER}-list`}>
+						{options.map((option) => (
+							<button
+								type="button"
+								key={option.key}
+								role="option"
+								aria-selected={option.selected}
+								className={`${STYLE_TAG_MARKER}-option`}
+								onClick={() => {
+									toggle(option);
+								}}
+							>
+								<span
+									className={`${STYLE_TAG_MARKER}-optionLabel`}
+									style={
+										option.custom
+											? undefined
+											: { fontFamily: quoteFamily(option.label) }
+									}
+								>
+									{option.label}
+								</span>
+								{option.selected ? (
+									<span className={`${STYLE_TAG_MARKER}-optionCheck`}>
+										<IconCheckOutlineRegular />
+									</span>
+								) : null}
+							</button>
+						))}
+					</div>
+					<div className={`${STYLE_TAG_MARKER}-footer`}>
+						<Button
+							size="sm"
+							variant="outline"
+							onClick={() => {
+								setOpen(false);
+							}}
+						>
+							{props.t("stack.done")}
+						</Button>
+					</div>
+				</div>
+			) : null}
+		</div>
+	);
 }
 
 /**
@@ -810,8 +814,18 @@ export function apply(ctx: ClientContext): void {
 		ctx.logger?.warn?.("dsh-ui-font: 設定を保存できませんでした", error);
 	};
 	const rows = [
-		createFontRow(SANS_FIELD, "sans.title", "sans.description"),
-		createFontRow(MONO_FIELD, "mono.title", "mono.description"),
+		{
+			field: SANS_FIELD,
+			titleKey: "sans.title",
+			descriptionKey: "sans.description",
+			store: createRowStore(),
+		},
+		{
+			field: MONO_FIELD,
+			titleKey: "mono.title",
+			descriptionKey: "mono.description",
+			store: createRowStore(),
+		},
 	];
 	const actions = new Map<string, RowActions>();
 	const sync = () => {
@@ -856,13 +870,15 @@ export function apply(ctx: ClientContext): void {
 						actions.set(row.field, rowActions);
 						sync();
 						return {
+							titleKey: row.titleKey,
+							descriptionKey: row.descriptionKey,
 							save: (value: string) => {
 								form.set(row.field, value).catch(report);
 							},
 						};
 					},
 				},
-				row.FontRow,
+				FontRow,
 			),
 		);
 	}

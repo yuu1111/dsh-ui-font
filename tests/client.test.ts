@@ -135,7 +135,6 @@ function createFakeDocument() {
 	};
 }
 
-// バンドルは読み込み時に自分自身をローダーへ登録する 先にスタブを差しておく
 vi.stubGlobal("window", {
 	__ModuleLoader__: {
 		load: (registration: Registration) => {
@@ -150,7 +149,6 @@ afterAll(() => {
 
 const clientBundleUrl = new URL("../lib/client.js", import.meta.url);
 
-// Vitest のモジュール変換を通すとブラウザ用ローダーの生成物を検証できない
 runInThisContext(await readFile(clientBundleUrl, "utf8"), {
 	filename: clientBundleUrl.pathname,
 });
@@ -169,7 +167,6 @@ function createHooks() {
 			const slot = index;
 			index += 1;
 			if (cells.length <= slot) {
-				// React と同じく関数を渡された場合は遅延初期化として呼ぶ
 				cells[slot] =
 					typeof initial === "function"
 						? (initial as () => T)()
@@ -445,7 +442,6 @@ describe("apply", () => {
 			mono: '"Test Mono", monospace',
 		});
 
-		// 面の名前はプロファイルのプラグイン行の id そのもの
 		expect(asked).toEqual(["ui-font"]);
 		expect(rows.map((row) => row.options.id)).toEqual([
 			"dsh-ui-font-sans",
@@ -458,7 +454,6 @@ describe("apply", () => {
 		]);
 		expect(rows.every((row) => row.options.store !== undefined)).toBe(true);
 
-		// 行の見た目とフォントは別のタグで持つ
 		const fontTags = () =>
 			document.tags.filter(
 				(tag) => tag.dataset.pluginCss === "dsh-ui-font/font-family.css",
@@ -476,7 +471,6 @@ describe("apply", () => {
 		expect(tag?.textContent).toContain("--ds-font-family-code");
 		expect(tag?.textContent).toContain("!important");
 
-		// 値が届く前はホスト側が差し込んだタグをそのまま使う
 		form.snapshot = {
 			status: "loading",
 			value: undefined,
@@ -578,8 +572,6 @@ describe("apply", () => {
 			return found[1] ?? "";
 		};
 
-		// 枠組みは box-sizing を全体へ当てていない 幅300pxの面が自前で持たないと
-		// 余白と枠の分だけ広がり 中の検索欄が右の枠からはみ出す
 		for (const name of [
 			"dsh-ui-font-panel",
 			"dsh-ui-font-option",
@@ -596,16 +588,11 @@ describe("apply", () => {
 		);
 		const css = tag?.textContent ?? "";
 
-		// 組み込みのメニューと同じ面 影 角丸 行の寸法を使う
 		expect(css).toContain("background:var(--dsw-specific-menu)");
 		expect(css).toContain("box-shadow:var(--dsw-elevation-prominent)");
 		expect(css).toContain("border-radius:var(--dsw-radius-lg)");
 		expect(css).toContain("min-height:38px");
-
-		// 面は不透明ではないため 背後をぼかす組の宣言を必ず添える
 		expect(css).toContain("backdrop-filter:var(--dsw-menu-backdrop-filter)");
-
-		// DSH に無い一段の名前は書いても効かないため使わない
 		expect(css).not.toMatch(/--dsw-alias-bg-l[0-9]/);
 	});
 });
@@ -704,14 +691,12 @@ function createRowHarness(value: string) {
 		hooks.begin();
 		return component(props) as Node;
 	};
-	// 開いた直後は一覧の読み込みを待つ必要がある
 	const openPicker = async () => {
 		let tree = render();
 		requireHandler<() => void>(
 			findAllByClass(tree, "dsh-ui-font-add")[0] as Node,
 			"onClick",
 		)();
-		// 開いた状態で描き直すと読み込みが始まる
 		tree = render();
 		await setTimeout(0);
 		return render();
@@ -755,7 +740,6 @@ describe("設定行", () => {
 		const tree = await openPicker();
 		const options = findAllByClass(tree, "dsh-ui-font-option");
 
-		// 選択済みだが一覧に無い書体は外せるように先頭へ出し 残りは重複を畳んで名前順に並べる
 		expect(options.map((option) => collectText(option))).toEqual([
 			"monospace",
 			"BIZ UDPGothic",
@@ -835,7 +819,6 @@ describe("設定行", () => {
 		)({ target: { value: "cons" } });
 		tree = render();
 
-		// 検索中は一覧に無い選択済みの書体も絞り込み 一致が無い名前は追加できる行を添える
 		expect(
 			findAllByClass(tree, "dsh-ui-font-option").map((option) =>
 				collectText(option),

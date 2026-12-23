@@ -1,13 +1,3 @@
-/**
- * lib/ をビルドする
- *
- * ホスト側は schemastery を取り込んだ ESM として出し ブラウザ側は CJS へ束ねてから
- * client-modules が配信するローダー形式（`window.__ModuleLoader__.load({ id, factory })`）
- * へ包む ブラウザ側が実行時に要求してよいのは shell が配るモジュールだけで それ以外を
- * 取り込むとバンドルが二重に読み込まれるため 許可した specifier 以外を検出したら失敗する
- * バンドルの id はモジュール名として使われるため package.json の name と一致させる
- */
-
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { build } from "esbuild";
 import manifest from "./package.json";
@@ -24,8 +14,6 @@ const OUT_DIR = "lib";
 
 /**
  * ブラウザ側が実行時に要求してよい specifier
- *
- * いずれも shell が最初から持つモジュールで `dsh.client.external` の宣言は要らない
  */
 const CLIENT_EXTERNALS = [
 	"react",
@@ -61,7 +49,6 @@ const EXPORTS = ["apply", "inject"];
 /**
  * 束ねたバンドルが満たすべき条件を確かめる
  *
- * 実行時に解決するモジュールを許可リストへ限定し プラグイン面の公開を確認する
  * @param body - 包む前の CJS バンドル
  */
 function assertClientBundle(body: string): void {
@@ -107,7 +94,6 @@ await build({
 	format: "cjs",
 	external: CLIENT_EXTERNALS,
 	jsx: "automatic",
-	// 開発用の jsx ランタイムは shell が持たないため本番用の import に固定する
 	jsxDev: false,
 });
 

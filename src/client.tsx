@@ -1,13 +1,3 @@
-/**
- * ブラウザ側の本体
- *
- * 保存済みのフォントはスタイルタグ1枚で当てる 書体は配色に依存しないため light と
- * dark へ同じ値を渡し `!important` で ui-layout の presenter が body へ書く
- * インライン値より優先させる 値は設定 → 一般 の行から書き換えられ 購読経由で即座に
- * 反映する 行は文字列入力ではなく端末に入っている書体の一覧から選ぶ形にし
- * フォールバックの順番は並べ替えで決められるようにする
- */
-
 import { defineStore } from "@deepseek-ai/dsh-client-store";
 import {
 	Button,
@@ -64,8 +54,6 @@ interface ScopeSnapshot {
 
 /**
  * 1つの設定 namespace を読み書きするハンドル
- *
- * 名前空間はプロファイルのプラグイン行の id そのもの
  */
 interface SettingsForm {
 	getSnapshot(): ScopeSnapshot;
@@ -77,12 +65,6 @@ interface SettingsForm {
  * 設定 namespace を読むサービス
  */
 interface ConfigFormsService {
-	/**
-	 * 1つのプラグイン行の設定を読む 同じ id には同じハンドルが返る
-	 *
-	 * @param namespace - 読むプラグイン行の id
-	 * @returns その行の設定を読み書きするハンドル
-	 */
 	get(namespace: string): SettingsForm;
 }
 
@@ -165,13 +147,6 @@ interface ClientContext {
 	readonly locale: LocaleService;
 	readonly configForms: ConfigFormsService;
 	readonly logger?: { warn?(...args: unknown[]): void };
-
-	/**
-	 * プラグインの寿命に紐づけて副作用を登録する
-	 *
-	 * @param callback - 登録する副作用 返した関数は破棄時に呼ばれる
-	 * @param label - 診断用の名前
-	 */
 	effect(callback: () => (() => void) | undefined, label: string): void;
 }
 
@@ -200,21 +175,6 @@ interface FontOption {
 
 /**
  * 行の見た目 General セクションの既存行と同じ寸法と色を使う
- *
- * 枠組みは全体へ border-box を当てていないため 幅や高さと内側の余白を持つ面は
- * 自分で指定しないと 余白と枠の分だけ外へ広がる 浮いた面と幅100%の部品には
- * border-box を明示する 既存の Menu と HoverCard も同じ理由で自前で持っている
- *
- * 浮いた一覧は DSH のメニュー面の寸法と色へ揃える 角丸は組み込みの MenuSurface と
- * 同じ `--dsw-radius-lg` 内側の余白4 面は `--dsw-specific-menu` 影は
- * `--dsw-elevation-prominent` 行は最小38の角丸10 とし ここで決め直した値が
- * 組み込みのメニューと食い違わないようにする `--dsw-specific-menu` は不透明では
- * ないため面は `--dsw-menu-backdrop-filter` と必ず組で使い 背後をぼかす これが無いと
- * 透けた本文がそのまま読めてしまう 押せる面は
- * プリミティブの Button へ任せ 自前の規則には寸法だけを残す 塗りは
- * --dsw-alias-interactive-bg-hover のように DSH に実在する名前だけを使う チップは
- * 同じ行に並ぶ FontSizeRow のステッパーと同じ面の名前を使う 設定の面は
- * --dsw-alias-bg-layer-2 なので 同じ名前を塗りにすると見えなくなる
  */
 const ROW_CSS = [
 	`.${STYLE_TAG_MARKER}-row{align-items:center;gap:8px;padding:16px 0;display:flex;border-bottom:.5px solid var(--dsw-alias-border-l2)}`,
@@ -353,9 +313,6 @@ const FALLBACK_FAMILIES: readonly string[] = [
 /**
  * 端末に入っている書体を読む
  *
- * 許可が下りた場合だけ実際の一覧を返す 使えない場合と拒否された場合は同梱の一覧へ
- * 落として 選べる書体が無くなる状態を作らない 結果の保持は呼び出し側が行う
- *
  * @returns 書体の一覧と その出どころ
  */
 async function loadCatalog(): Promise<CatalogState> {
@@ -389,9 +346,6 @@ async function loadCatalog(): Promise<CatalogState> {
 /**
  * 一覧へ並べる候補を組み立てる
  *
- * 選択済みの書体は一覧に無くても外せるように先頭へ混ぜる 検索語が一覧のどれとも
- * 一致しない場合は その名前をそのまま追加できる行を足す
- *
  * @param catalog - 読み込んだ書体の一覧
  * @param selected - 現在選ばれている書体の並び
  * @param query - 検索語
@@ -411,7 +365,6 @@ function buildOptions(
 		if (known.has(family.toLowerCase())) {
 			continue;
 		}
-		// 検索中は一覧に無い書体も絞り込む 無関係な行が先頭へ残ると選び間違える
 		if (needle !== "" && !family.toLowerCase().includes(needle)) {
 			continue;
 		}
@@ -668,7 +621,6 @@ function createFontRow(
 			};
 		}, [open]);
 		useEffect(() => {
-			// 枠組みの Input は ref を取れないため 開いた後に中から探して合わせる
 			if (!open) {
 				return;
 			}
@@ -842,9 +794,6 @@ function createFontRow(
 
 /**
  * このプラグインが使うサービス
- *
- * 設定の読み書きは設定の面を持つ `configForms` を通す 別のプラグインの名前空間を
- * 辿る場合と違い `remote` は要らない 購読は面を持つ側が張る
  */
 export const inject = ["slots", "locale", "configForms"];
 
@@ -856,7 +805,6 @@ export const inject = ["slots", "locale", "configForms"];
 export function apply(ctx: ClientContext): void {
 	installRowStyles(ctx);
 	const stylesheet = createStylesheet();
-	// 面の名前はプロファイルのプラグイン行の id そのもの
 	const form = ctx.configForms.get(NAMESPACE);
 	const report = (error: unknown) => {
 		ctx.logger?.warn?.("dsh-ui-font: 設定を保存できませんでした", error);
@@ -865,11 +813,9 @@ export function apply(ctx: ClientContext): void {
 		createFontRow(SANS_FIELD, "sans.title", "sans.description"),
 		createFontRow(MONO_FIELD, "mono.title", "mono.description"),
 	];
-	// 実際に書けるのは枠組みが渡すアクションだけなので 登録時に受け取って保持する
 	const actions = new Map<string, RowActions>();
 	const sync = () => {
 		const snapshot = form.getSnapshot();
-		// 最初の値が届くまではホスト側が差し込んだ宣言をそのまま使う
 		if (snapshot.value === undefined) {
 			return;
 		}
